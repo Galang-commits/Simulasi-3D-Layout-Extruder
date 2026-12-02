@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simulasi 3D Layout Extruder</title>
+<style>
+:root{--bg:#eaf3fb;--fg:#1b2430;--card:rgba(255,255,255,.93);--bd:#b9c4d2;--ac:#e65100;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fg:#e8edf3;--card:rgba(28,34,42,.92);--bd:#3a4452;--ac:#ffa726}}
+:root[data-theme="dark"]{--fg:#e8edf3;--card:rgba(28,34,42,.92);--bd:#3a4452;--ac:#ffa726}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:13px system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#v{position:absolute;inset:0}#v canvas{display:block;touch-action:none}
+#ui{position:absolute;left:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:10px;padding:8px 12px;max-width:calc(100vw - 16px);display:flex;gap:16px;flex-wrap:wrap}
+fieldset{border:1px solid var(--bd);border-radius:8px;margin:0;padding:6px 10px;min-width:210px}
+legend{font-weight:600;color:var(--ac);padding:0 4px}
+label{display:block;margin:3px 0}
+input[type=range]{width:100%}
+select,button{font:inherit;color:var(--fg);background:transparent;border:1px solid var(--bd);border-radius:6px;padding:4px 9px;cursor:pointer}
+select option{color:#000}
+.g{display:flex;flex-direction:column;gap:6px;justify-content:center}
+</style></head><body>
+<div id="v"></div><div id="ui"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const V3=THREE.Vector3,clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xeaf3fb);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;
+document.getElementById('v').appendChild(renderer.domElement);
+const cam=new THREE.PerspectiveCamera(40,1,.1,200);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8899aa,.95));
+const sun=new THREE.DirectionalLight(0xffffff,.8);sun.position.set(8,22,14);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-17,right:17,top:11,bottom:-11,near:1,far:50});scene.add(sun);
+const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.55,metalness:.25},o));
+function box(w,h,d,c,x,y,z,p,o){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c,o));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
+function cyl(rt,rb,h,c,x,y,z,p,o,rz){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,28),M(c,o));m.position.set(x,y,z);m.castShadow=true;if(rz)m.rotation.x=Math.PI/2;p.add(m);return m}
+function fb(w,h,d,x,y,z,p){const m=box(w,h,d,0xdbe9f7,x,y,z,p,{metalness:.1});m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),new THREE.LineBasicMaterial({color:0x2f6fb5})));return m}
+const fl=new THREE.Mesh(new THREE.PlaneGeometry(44,26),M(0xdce4ea,{roughness:.9,metalness:0}));fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;scene.add(fl);
+
+function label(lines,x,y,z){const c=document.createElement('canvas');c.width=256;c.height=40+lines.length*44;const g=c.getContext('2d');
+ g.fillStyle='#ffeb00';g.fillRect(0,0,256,c.height);g.strokeStyle='#bfbf9a';g.lineWidth=4;g.strokeRect(0,0,256,c.height);g.fillStyle='#000';g.font='bold 32px sans-serif';g.textAlign='center';
+ lines.forEach((t,i)=>{const yy=52+i*44;g.fillText(t,128,yy);const w=g.measureText(t).width;g.fillRect(128-w/2,yy+5,w,3)});
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));s.position.set(x,y,z);s.scale.set(2.2,2.2*c.height/256,1);s.renderOrder=9;scene.add(s)}
+
+/* panel portable di atas roda */
+function mkConsole(){const st=new THREE.Group(),B=0x1e5fd0;
+ [-.38,.38].forEach(z=>box(.72,.05,.05,0xb4babf,0,.2,z,st));[-.33,.33].forEach(x=>box(.05,.05,.8,0xb4babf,x,.2,0,st));
+ [[-.33,-.38],[-.33,.38],[.33,-.38],[.33,.38]].forEach(([x,z])=>cyl(.06,.06,.04,0x1a1a1a,x,.06,z,st,{roughness:.9,metalness:0},true));
+ box(.5,.76,.64,B,-.05,.6,0,st);box(.012,.66,.54,0x3d7ee8,.206,.6,0,st);
+ const h=new THREE.Group();h.position.set(0,1.07,0);h.rotation.z=-.35;st.add(h);box(.6,.1,.76,B,0,0,0,h);box(.26,.012,.38,0x1a1d21,-.05,.054,0,h);
+ box(.22,.012,.32,0x37d6ff,-.05,.062,0,h,{emissive:0x0a6a99,emissiveIntensity:.5});
+ cyl(.035,.035,.02,0xffd600,.23,.058,-.28,h);cyl(.025,.025,.03,0xe53935,.23,.07,-.28,h);
+ st.rotation.y=Math.PI;return st}
+
+const ZE=-3.5,lines=[];
+function mkLine(n,cx,dz,pp){
+ const g=new THREE.Group();g.position.set(cx,0,dz);scene.add(g);
+ box(1.7,.3,2.85,0xeef2f5,0,.15,ZE,g);
+ cyl(.33,.33,2.6,0x6b7480,0,.85,ZE,g,{},true);
+ [-1,-.5,0,.5,1].forEach(k=>cyl(.37,.37,.2,0xe01b1b,0,.85,ZE+k,g,{},true));
+ cyl(.25,.25,.3,0x8a9098,0,.85,ZE+1.4,g,{},true);cyl(.12,.12,1.3,0x8a9098,0,.85,-1.55,g,{},true);
+ cyl(.5,.5,1.1,0xcfd8dc,0,.65,-5.6,g);cyl(.46,.46,.05,0xffc107,0,1.22,-5.6,g);
+ const r=new THREE.Mesh(new THREE.TorusGeometry(.5,.04,10,40),M(0x1e5fd0));r.rotation.x=Math.PI/2;r.position.set(0,1.2,-5.6);g.add(r);
+ cyl(.14,.14,.9,0x8a9098,0,.85,-5.1,g,{},true);
+ box(.42,1.5,2.2,0x4a90d9,.62,.75,ZE,g);box(.02,.4,.7,0x0b1a2b,.84,1.1,ZE,g);
+ [-.7,0,.7].forEach(z=>cyl(.08,.08,.05,0xffc107,.62,1.52,ZE+z,g));
+ label(['PANEL','UTAMA'],cx+.62,2.6,dz+ZE);
+ fb(.9,.9,2.05,0,.45,.1,g);fb(.9,.8,3.5,0,.4,3.05,g);
+ box(2,.8,.9,0xe6ebef,0,.4,5.5,g);[-.5,.1,.6].forEach(x=>box(.4,.3,.4,0xc8a165,x,.95,5.5,g));
+ label(['PACKING','STATION'],cx,2.1,dz+5.5);
+ const pg=new THREE.Group();pg.add(mkConsole());scene.add(pg);
+ label(['PORTABLE','PANEL'],pp[0],2.3,pp[1]);
+ const L={pp:pg,base:pp,S:new V3(cx-.85,.5,dz+ZE),c:null};L.sprite=scene.children[scene.children.length-1];lines.push(L);setPP(L,0,0)}
+function setPP(L,ox,oz){L.pp.position.set(L.base[0]+ox,0,L.base[1]+oz);L.sprite.position.set(L.base[0]+ox,2.3,L.base[1]+oz);
+ if(L.c){scene.remove(L.c);L.c.geometry.dispose()}
+ const p=L.pp.position,S=L.S,E=new V3(p.x+.3,.55,p.z),mid=S.clone().lerp(E,.5);mid.y=.04;
+ const cv=new THREE.CatmullRomCurve3([S,new V3(S.x-.35,.35,S.z),mid,new V3(E.x+.25,.12,E.z),E]);
+ L.c=new THREE.Mesh(new THREE.TubeGeometry(cv,40,.03,6),M(0xe01b1b,{roughness:.5,metalness:0}));scene.add(L.c)}
+[[1,-9,0,[-11.1,-1.1]],[2,-3.55,.12,[-5.6,-1]],[3,2.5,.12,[.4,-1.05]],[4,8.4,.38,[6.2,-.9]]].forEach(a=>mkLine(...a));
+label(['LAYOUT 1'],-6.3,3.2,-7.4);label(['LAYOUT 2'],5.4,3.2,-7.4);
+
+/* operator */
+function mkOp(pts){const g=new THREE.Group();
+ [-.1,.1].forEach(x=>box(.14,.8,.16,0x1b3a66,x,.4,0,g));box(.5,.7,.28,0x2f6fb5,0,1.15,0,g);[-.33,.33].forEach(x=>box(.12,.6,.14,0x2f6fb5,x,1.1,0,g));
+ const h=new THREE.Mesh(new THREE.SphereGeometry(.17,16,12),M(0xf1c27d,{metalness:0}));h.position.y=1.72;g.add(h);
+ const hm=new THREE.Mesh(new THREE.SphereGeometry(.2,16,8,0,Math.PI*2,0,Math.PI/2),M(0xff8c1a,{metalness:0}));hm.position.y=1.74;g.add(hm);
+ g.traverse(o=>o.castShadow=true);scene.add(g);return{g,pts:pts.map(p=>new V3(p[0],0,p[1])),i:0,t:0}}
+const ops=[[[-7.6,-4.4],[-6.5,-1],[-7.5,.4]],[[-7.7,5.2],[-4.9,5.2]],[[4,-4.4],[5.3,-.9],[4.1,.4]],[[3.9,5.2],[7,5.2]]].map(mkOp);
+let walk=true;
+function step(o,dt,now){const a=o.pts[o.i],n=(o.i+1)%o.pts.length,b=o.pts[n];o.t+=dt*1.1/a.distanceTo(b);if(o.t>=1){o.t=0;o.i=n}
+ o.g.position.lerpVectors(a,b,Math.min(o.t,1));o.g.position.y=Math.abs(Math.sin(now/170))*.05;o.g.rotation.y=Math.atan2(b.x-a.x,b.z-a.z)}
+
+/* UI */
+const ui=document.getElementById('ui');let cur=0;const off=lines.map(()=>[0,0]);
+const f=document.createElement('fieldset');
+f.innerHTML='<legend>Portable panel</legend><label>Line: <select id="sm">'+lines.map((l,i)=>'<option value="'+i+'">Extruder '+(i+1)+'</option>').join('')+'</select></label>'+
+ '<label>Geser kiri/kanan (X): <b id="vx">0.00</b> m<input id="sx" type="range" min="-2" max="2" step=".05" value="0"></label>'+
+ '<label>Geser depan/belakang (Z): <b id="vz">0.00</b> m<input id="sz" type="range" min="-2" max="2" step=".05" value="0"></label>'+
+ '<label><input type="checkbox" id="aw" checked> Animasi operator</label>';
+ui.appendChild(f);
+const $=id=>document.getElementById(id),sx=$('sx'),sz=$('sz');
+function show(){const o=off[cur];sx.value=o[0];sz.value=o[1];$('vx').textContent=(+o[0]).toFixed(2);$('vz').textContent=(+o[1]).toFixed(2)}
+sx.oninput=sz.oninput=()=>{off[cur]=[+sx.value,+sz.value];setPP(lines[cur],...off[cur]);show()};
+$('sm').onchange=e=>{cur=+e.target.value;show()};$('aw').onchange=e=>walk=e.target.checked;
+const g2=document.createElement('div');g2.className='g';g2.innerHTML='<button id="rs">Reset posisi</button><button data-v="a">Pandangan miring</button><button data-v="b">Atas (seperti gambar)</button><button data-v="c">Depan</button>';ui.appendChild(g2);
+$('rs').onclick=()=>{lines.forEach((l,i)=>{off[i]=[0,0];setPP(l,0,0)});show()};
+
+/* kamera */
+const Vw={th:0,ph:.9,r:30,t:new V3(-1,.8,0)},Gw={th:0,ph:.9,r:30};
+const views={a:[.3,1,30],b:[0,.12,32],c:[0,1.38,28]};
+g2.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{const v=views[b.dataset.v];Gw.th=v[0];Gw.ph=v[1];Gw.r=v[2]});
+const dom=renderer.domElement;let dr=null;
+dom.addEventListener('pointerdown',e=>{dr=[e.clientX,e.clientY];dom.setPointerCapture(e.pointerId)});
+dom.addEventListener('pointerup',()=>dr=null);
+dom.addEventListener('pointermove',e=>{if(!dr)return;Gw.th-=(e.clientX-dr[0])*.006;Gw.ph=clamp(Gw.ph-(e.clientY-dr[1])*.006,.08,1.5);dr=[e.clientX,e.clientY]});
+dom.addEventListener('wheel',e=>{e.preventDefault();Gw.r=clamp(Gw.r*(1+e.deltaY*.001),6,50)},{passive:false});
+function resize(){renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+let last=0;
+function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000,.1);last=now;
+ for(const k of['th','ph','r'])Vw[k]+=(Gw[k]-Vw[k])*.1;
+ cam.position.set(Vw.t.x+Vw.r*Math.sin(Vw.ph)*Math.sin(Vw.th),Vw.r*Math.cos(Vw.ph),Vw.r*Math.sin(Vw.ph)*Math.cos(Vw.th));cam.lookAt(Vw.t);
+ if(walk)ops.forEach(o=>step(o,dt,now));
+ renderer.render(scene,cam)}
+requestAnimationFrame(loop);
+</script></body></html>
